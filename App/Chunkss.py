@@ -1,5 +1,5 @@
 import re
-from App.PdfExtraction import Pdf_Parser
+from App.pytes import OCR_Pdf_Parser
 
 
 class Chunking:
@@ -15,7 +15,7 @@ class Chunking:
 
         for page in self.pages:
             text = page["text"]
-            page_number = page["page"]
+            page_number = page["page_number"]
             source = page.get("source", "PDF")
 
             words = text.split()
@@ -43,14 +43,12 @@ if __name__ == "__main__":
     pdf_path = input("Enter the Path of your PDF: ").strip().strip('"').strip("'")
     
     # Create Pdf_Parser object
-    parser = Pdf_Parser(pdf_path)
+    parser = OCR_Pdf_Parser(pdf_path)
     
     # Extract pages
     pages = parser.Text_Extraction()
     
     # Clean text of each page
-    for page in pages:
-        page["text"] = parser.clean_text(page["text"])
     
     # Split into chunks
     ch = Chunking(pages, chunk_size=100, overlap=20)

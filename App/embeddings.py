@@ -1,5 +1,5 @@
 from sentence_transformers import SentenceTransformer, util
-from App.PdfExtraction import Pdf_Parser
+from App.pytes import OCR_Pdf_Parser
 from App.Chunkss import Chunking
 
 class Embed:
@@ -23,15 +23,12 @@ class Embed:
 
 if __name__ == "__main__":
     pdf_path = input("Enter the Path of your PDF: ").strip().strip('"').strip("'")
-    parser = Pdf_Parser(pdf_path)
+    parser = OCR_Pdf_Parser(pdf_path)
 
     # Extract and clean PDF text
     pages = parser.Text_Extraction()
-    for page in pages:
-        page["text"] = parser.clean_text(page["text"])
-    
     # Chunk text
-    ch = Chunking(pages, 100, 20)
+    ch = Chunking(pages, 300, 30)
     chunks = ch.chunk_text()
 
     # Generate embeddings

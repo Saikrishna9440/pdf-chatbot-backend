@@ -1,53 +1,39 @@
-from App.PdfExtraction import Pdf_Parser
-import App.Chunkss as ch
-import App.embeddings as ed
-from database.Vector_store import QdrantManager
-from sentence_transformers import SentenceTransformer, util
 import os
 from dotenv import load_dotenv
+from sentence_transformers import SentenceTransformer
+from Vector_store import QdrantManager
 
+# Load environment variables
+load_dotenv()
 QDRANT_URL = os.getenv("qdrant_url")
 QDRANT_API_KEY = os.getenv("qdrant_apikey")
 
-if __name__ == "__main__":
-    pdf_path = input("Enter the Path of your PDF: ").strip().strip('"').strip("'")
-    parser = Pdf_Parser(pdf_path)
-    pages = parser.Text_Extraction()
-
-    # clean text
-    for page in pages:
-        page["text"] = parser.clean_text(page["text"])
-
-    #chunks
-    chunks = ch.chunk_text(pages, chunk_size=300, overlap=30)
-    print(f"✅ Total Chunks: {len(chunks)}")
-
-    #embeedings
-    embeddings = ed.create_embeddings(chunks)
-    print("✅ Embeddings generated")
-
-    #connecting qdrant
+def test_search():
+    # Initialize Qdrant client and model
     qdrant = QdrantManager(url=QDRANT_URL, api_key=QDRANT_API_KEY)
-    collection_name = "Govt_scheme"
-    vector_size = len(embeddings[0])
-    qdrant.create_collection(collection_name, vector_size)
-    
-    qdrant.insert_embeddings(collection_name, chunks, embeddings)
-
     model = SentenceTransformer("all-MiniLM-L6-v2")
-    user_query = input("Ask a question about your PDF: ").strip()
+
+    # Ask user for query
+    collection_name = "Govt_scheme"
+    user_query = input("🔍 Enter your query: ").strip()
+
+    # Encode query
     query_vector = model.encode([user_query])[0]
 
+    # Search in Qdrant
+    print("\n🔎 Searching in Qdrant...")
     results = qdrant.search(collection_name, query_vector, top_k=5)
 
-    print("\n🔎 Top results:")
-    for r in results:
-        print(f"Score: {r.score:.4f} | Text: {r.payload['text'][:300]}...\n")
+    # Display results
+    print(f"\n✅ Found {len(results)} results:\n")
+    for i, res in enumerate(results, start=1):
+        payload = res.payload
+        print(f"Result {i}:")
+        print(f"Score: {res.score:.4f}")
+        print(f"Scheme Name: {payload.get('scheme_name', 'N/A')}")
+        print(f"Description: {payload.get('description', 'N/A')[:200]}...")
+        print(f"Eligibility: {payload.get('eligibility', 'N/A')[:200]}...")
+        print("-" * 80)
 
-
-
-
-    
-
-
-
+if __name__ == "__main__":
+    test_search()

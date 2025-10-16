@@ -10,3 +10,8 @@ python-dotenv
 streamlit
 python-multipart
 uvicorn
+pytesseract
+Pillow
+pdf2image
+easyocr
+pymongo==4.15.3
