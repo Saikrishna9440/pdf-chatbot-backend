@@ -9,6 +9,7 @@ dependencies = [
     "faiss-cpu>=1.12.0",
     "fastapi>=0.117.1",
     "google-generativeai>=0.8.5",
+    "npm>=0.1.1",
     "numpy>=2.3.3",
     "pdf2image>=1.17.0",
     "pillow>=11.3.0",
