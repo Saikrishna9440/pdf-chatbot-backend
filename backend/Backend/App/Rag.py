@@ -31,8 +31,7 @@ class RAGRetriever:
             collection_name=self.collection_name,
             query_vector=query_vector,
             limit=top_k,
-            with_payload=True,
-            score_threshold=score_threshold  # 🔥 Filter directly in Qdrant
+            with_payload=True
         )
 
         retrieved_chunks = []

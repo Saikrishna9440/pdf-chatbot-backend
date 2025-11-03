@@ -1,44 +1,38 @@
 import uuid
+import os
 from qdrant_client import QdrantClient
-from qdrant_client.models import VectorParams, Distance, PointStruct
+from qdrant_client.models import VectorParams, Distance, PointStruct, Filter, FieldCondition, MatchValue
 
 class QdrantManager:
     def __init__(self, url: str, api_key: str):
         self.client = QdrantClient(url=url, api_key=api_key)
 
     def create_collection(self, collection_name: str, vector_size: int = 384):
-        """
-        Create a collection if it doesn't already exist.
-        Compatible with both old and new Qdrant versions.
-        """
+        """Create collection if not exists (compatible with new Qdrant versions)."""
         try:
             collections_response = self.client.get_collections()
             collections_list = getattr(collections_response, "collections", [])
 
-            # 🩹 Fix: Handle new Qdrant versions where 'collections' is a single object
             if not isinstance(collections_list, list):
                 collections_list = [collections_list]
 
-            existing_collections = [
-                c.name for c in collections_list if hasattr(c, "name")
-            ]
+            existing_collections = [c.name for c in collections_list if hasattr(c, "name")]
 
             if collection_name not in existing_collections:
                 self.client.create_collection(
                     collection_name=collection_name,
                     vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE)
                 )
-                print(f"✅ Collection '{collection_name}' created with vector size {vector_size}")
+                print(f"✅ Collection '{collection_name}' created.")
             else:
-                print(f"ℹ️ Collection '{collection_name}' already exists. Skipping recreation.")
-
+                print(f"ℹ️ Collection '{collection_name}' already exists.")
         except Exception as e:
-            print(f"⚠️ Error while checking/creating collection: {e}")
+            print(f"⚠️ Error creating collection: {e}")
 
     def insert_embeddings(self, collection_name: str, chunks: list, embeddings: list):
         """
         Insert embeddings into collection.
-        Skips duplicates if the text already exists.
+        Automatically extracts the PDF file name from the source path.
         """
         points_to_insert = []
 
@@ -47,29 +41,37 @@ class QdrantManager:
             if not chunk_text:
                 continue
 
+            # ✅ Extract the PDF name from the full source path
+            source_path = str(chunk.get("source", "")).strip()
+            if source_path and source_path.lower().endswith(".pdf"):
+                source_name = os.path.basename(source_path)
+            else:
+                source_name = "unknown.pdf"
+
             # Deterministic UUID from text to avoid duplicates
             chunk_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, chunk_text))
 
-            # Check if ID already exists
+            # Check if this chunk already exists (skip duplicates)
             try:
                 existing = self.client.retrieve(collection_name=collection_name, ids=[chunk_id])
             except Exception:
                 existing = None
 
             if existing and len(existing) > 0 and getattr(existing[0], "id", None) == chunk_id:
-                # Skip duplicate
                 continue
 
-            # Ensure embedding is a list of floats
-            embedding_vector = list(chunk.get("embedding", embeddings[i])) \
-                if isinstance(embeddings[i], (list, tuple)) else embeddings[i]
+            # Ensure embedding is a list
+            embedding_vector = (
+                embeddings[i] if isinstance(embeddings[i], list) else list(embeddings[i])
+            )
 
+            # Add to insertion list
             point = PointStruct(
                 id=chunk_id,
                 vector=embedding_vector,
                 payload={
                     "text": chunk_text,
-                    "source": chunk.get("source", "unknown"),
+                    "source": source_name,  # ✅ Stores only the PDF name
                     "page": chunk.get("page", None)
                 }
             )
@@ -77,17 +79,24 @@ class QdrantManager:
 
         if points_to_insert:
             self.client.upsert(collection_name=collection_name, points=points_to_insert, wait=True)
-            print(f"✅ Inserted {len(points_to_insert)} new unique embeddings into '{collection_name}'")
+            print(f"✅ Inserted {len(points_to_insert)} new embeddings into '{collection_name}'")
         else:
-            print("⚠️ No new embeddings to insert (all duplicates already exist)")
+            print("⚠️ No new embeddings to insert (all duplicates already exist).")
 
-    def search(self, collection_name: str, query_vector: list, top_k: int = 3):
+    def search(self, collection_name: str, query_vector: list, top_k: int = 3, filters: dict = None):
         """
-        Search the collection for top-k most similar vectors.
+        Search Qdrant with optional filters (like filtering by PDF name).
+        Example filters: {"source": "pm_kisan.pdf"}
         """
+        query_filter = None
+        if filters:
+            conditions = [FieldCondition(key=k, match=MatchValue(value=v)) for k, v in filters.items()]
+            query_filter = Filter(must=conditions)
+
         results = self.client.search(
             collection_name=collection_name,
             query_vector=query_vector,
+            query_filter=query_filter,
             limit=top_k
         )
         return results

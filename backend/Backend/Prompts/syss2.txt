@@ -66,4 +66,3 @@ Assistant: I couldn’t find any relevant scheme or update for that right now, b
 ---
 
 Always stay conversational, informative, and context-aware — like a real government scheme guide, not a generic chatbot.
-"""

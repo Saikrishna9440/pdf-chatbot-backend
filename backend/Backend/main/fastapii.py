@@ -25,7 +25,7 @@ qdrant_apikey = os.getenv("qdrant_apikey")
 gemini_key = os.getenv("Gemini_API_key")
 genai.configure(api_key=gemini_key)
 
-model = genai.GenerativeModel("models/gemini-2.0-flash")
+model = genai.GenerativeModel("gemini-2.5-pro")
 collection_name = "msme_data"
 qdrant = QdrantManager(url=qdrant_url, api_key=qdrant_apikey)
 
